@@ -1,0 +1,804 @@
+/we-build-this-city-game
+ ├─ package.json
+ ├─ index.html
+ ├─ src
+ │   ├─ App.tsx
+import React, { useEffect, useMemo, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  RotateCcw,
+  Play,
+  Trophy,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Users,
+  Crown,
+} from "lucide-react";
+
+const ROUND_TIME = 60;
+const FEEDBACK_DELAY_MS = 900;
+
+const roles = [
+  {
+    id: "accountant",
+    emoji: "💰",
+    title: "Accountant",
+    description: "Manages budgets and makes sure public money is used wisely.",
+    line: "Relax — I’ve checked the numbers. We can make this work.",
+  },
+  {
+    id: "planner",
+    emoji: "🏗️",
+    title: "Town Planner",
+    description: "Decides where new homes, schools and roads should be built.",
+    line: "Give me the map. I know exactly where this city grows next.",
+  },
+  {
+    id: "housing",
+    emoji: "🏘️",
+    title: "Housing Officer",
+    description: "Supports residents with housing needs and helps manage council homes.",
+    line: "Everyone deserves a safe place to call home — I’m on it.",
+  },
+  {
+    id: "safety",
+    emoji: "👮",
+    title: "Community Safety Officer",
+    description: "Works to reduce anti-social behaviour and keep neighbourhoods safe.",
+    line: "Let’s make this neighbourhood safer, starting now.",
+  },
+  {
+    id: "waste",
+    emoji: "🗑️",
+    title: "Waste Services Officer",
+    description: "Organises rubbish collection and keeps streets clean.",
+    line: "Leave the mess to me — this city’s about to shine.",
+  },
+  {
+    id: "comms",
+    emoji: "📣",
+    title: "Communications Officer",
+    description: "Responds to residents and manages council messages online.",
+    line: "I’ve got the message — now let’s win back the public.",
+  },
+  {
+    id: "it",
+    emoji: "💻",
+    title: "IT Support Technician",
+    description: "Keeps council systems running and fixes technical issues.",
+    line: "Don’t panic — I’ll get the system back online.",
+  },
+  {
+    id: "environment",
+    emoji: "🌱",
+    title: "Environmental Officer",
+    description: "Protects the environment and deals with pollution and sustainability.",
+    line: "Let’s keep this city green and thriving.",
+  },
+  {
+    id: "transport",
+    emoji: "🚌",
+    title: "Transport Officer",
+    description: "Improves public transport, traffic flow and road access.",
+    line: "Let’s get this city moving again.",
+  },
+  {
+    id: "parks",
+    emoji: "🌳",
+    title: "Parks & Recreation Officer",
+    description: "Maintains parks, playgrounds and outdoor spaces.",
+    line: "Every great city needs great green spaces.",
+  },
+  {
+    id: "emergency",
+    emoji: "🚨",
+    title: "Emergency Planning Officer",
+    description: "Prepares the city for floods, storms and major incidents.",
+    line: "Stay calm — we’re ready for anything.",
+  },
+  {
+    id: "customer",
+    emoji: "☎️",
+    title: "Customer Service Officer",
+    description: "Handles resident enquiries and helps solve everyday issues.",
+    line: "Tell me the problem — we’ll sort it together.",
+  },
+];
+
+const scenarioTemplates = [
+  {
+    id: 1,
+    emoji: "🚧",
+    answer: "planner",
+    explanation: "Town Planners help decide how roads and infrastructure should be improved across the city.",
+    variants: [
+      "The roads across the city are full of potholes and drivers are complaining. Who could step in to plan the fix?",
+      "Potholes are causing chaos on city roads. Who would you call to help plan a long-term solution?",
+      "Drivers are fed up with damaged roads across town. Which city expert could help sort this out?",
+    ],
+  },
+  {
+    id: 2,
+    emoji: "🏠",
+    answer: "housing",
+    explanation: "Housing Officers support residents and help manage housing availability.",
+    variants: [
+      "Families are struggling to find affordable homes in your city. Who could help solve this housing challenge?",
+      "More residents need safe and affordable places to live. Who would step in to help?",
+      "The city needs better housing support for local families. Who could save the day here?",
+    ],
+  },
+  {
+    id: 3,
+    emoji: "🌙",
+    answer: "safety",
+    explanation: "Community Safety Officers work to reduce anti‑social behaviour and improve safety.",
+    variants: [
+      "Residents say the park feels unsafe after dark. Who would you call to help make the area safer?",
+      "People no longer feel safe using the park in the evening. Which role could help fix this?",
+      "The local park has become worrying at night. Who could step in to improve safety?",
+    ],
+  },
+  {
+    id: 4,
+    emoji: "📉",
+    answer: "accountant",
+    explanation: "Accountants track spending and help manage budgets responsibly.",
+    variants: [
+      "The city budget has suddenly been reduced. Who could step in to manage the finances wisely?",
+      "A major budget cut has hit the council. Who should help make the numbers work?",
+      "Spending needs to be carefully re-planned after a funding drop. Who would handle it best?",
+    ],
+  },
+  {
+    id: 5,
+    emoji: "🚮",
+    answer: "waste",
+    explanation: "Waste Services Officers organise rubbish collection and keep streets clean.",
+    variants: [
+      "Rubbish bins across the city are overflowing after a busy weekend festival. Who could save the day?",
+      "Overflowing bins are becoming a mess after a huge event downtown. Who should be called in?",
+      "Streets are filling up with rubbish after the weekend crowds. Which role could sort it out?",
+    ],
+  },
+  {
+    id: 6,
+    emoji: "📱",
+    answer: "comms",
+    explanation: "Communications Officers manage messages and respond to the public.",
+    variants: [
+      "Residents are angry and posting complaints all over social media. Who should respond and calm things down?",
+      "The council is being flooded with angry online comments. Who could step in and manage the message?",
+      "A wave of public complaints is spreading fast online. Who would handle the response?",
+    ],
+  },
+  {
+    id: 7,
+    emoji: "🌐",
+    answer: "it",
+    explanation: "IT Support Technicians fix technical issues and keep digital systems running.",
+    variants: [
+      "The council website has suddenly crashed and residents cannot access services. Who can fix it?",
+      "Online council services are down and nobody can log in. Who would save the day?",
+      "A technical failure has knocked out the city website. Which role should step in first?",
+    ],
+  },
+  {
+    id: 8,
+    emoji: "🌊",
+    answer: "environment",
+    explanation: "Environmental Officers investigate pollution and protect natural spaces.",
+    variants: [
+      "A local river has been reported as polluted. Who should investigate and protect the environment?",
+      "Residents have spotted pollution in the river. Who could step in to protect nature?",
+      "There are worries about contamination in a local waterway. Which city expert should respond?",
+    ],
+  },
+  {
+    id: 9,
+    emoji: "🚗",
+    answer: "transport",
+    explanation: "Transport Officers improve roads and plan public transport solutions.",
+    variants: [
+      "Traffic jams are getting worse every morning in the city centre. Who could improve transport planning?",
+      "Commuters are stuck in heavy city-centre traffic every day. Who would help solve this?",
+      "The rush-hour traffic problem is getting bigger across town. Which role could plan a fix?",
+    ],
+  },
+  {
+    id: 10,
+    emoji: "🏞️",
+    answer: "parks",
+    explanation: "Parks & Recreation Officers maintain playgrounds and public spaces.",
+    variants: [
+      "Children arrive at the playground only to find broken equipment. Who would fix the problem?",
+      "A local play area has damaged equipment and families are concerned. Who could help?",
+      "The playground needs urgent attention before children can use it safely again. Who saves the day?",
+    ],
+  },
+  {
+    id: 11,
+    emoji: "⛈️",
+    answer: "emergency",
+    explanation: "Emergency Planning Officers prepare cities for storms and major incidents.",
+    variants: [
+      "A severe storm warning has been issued for your city. Who prepares the city for emergencies?",
+      "Bad weather is on the way and the city needs a plan. Who would take charge?",
+      "Storm alerts are rising and residents need reassurance. Which role gets the city ready?",
+    ],
+  },
+  {
+    id: 12,
+    emoji: "🗣️",
+    answer: "customer",
+    explanation: "Customer Service Officers handle enquiries and help residents solve issues.",
+    variants: [
+      "Residents are calling the council about noisy neighbours and local disturbances. Who helps resolve it?",
+      "The council phone lines are busy with complaints from local residents. Who would deal with these issues?",
+      "People keep contacting the council with everyday neighbourhood problems. Which role could help first?",
+    ],
+  },
+  {
+    id: 13,
+    emoji: "🚏",
+    answer: "transport",
+    explanation: "Transport Officers help design and improve public transport routes.",
+    variants: [
+      "A growing neighbourhood needs a brand new bus route. Who could make it happen?",
+      "Residents in a new area are asking for better bus links. Who should plan that service?",
+      "A community is growing fast and needs improved bus access. Which city role could help?",
+    ],
+  },
+  {
+    id: 14,
+    emoji: "🚮",
+    answer: "waste",
+    explanation: "Waste Services Officers deal with dumping and organise clean‑ups.",
+    variants: [
+      "Someone has illegally dumped waste in a back alley. Who should investigate and organise the clean‑up?",
+      "Rubbish has been dumped illegally behind local shops. Who would be called in to deal with it?",
+      "An alleyway has been left a mess after illegal dumping. Which role could sort the clean-up?",
+    ],
+  },
+  {
+    id: 15,
+    emoji: "🌍",
+    answer: "environment",
+    explanation: "Environmental Officers lead sustainability and tree‑planting projects.",
+    variants: [
+      "Residents want the city to plant more trees and become greener. Who could lead this initiative?",
+      "The community wants more trees and greener streets. Who should take the lead?",
+      "People are asking for a greener, more sustainable city. Which role could help make that happen?",
+    ],
+  },
+];
+
+function buildScenarioDeck() {
+  return shuffle(
+    scenarioTemplates.map((scenario) => ({
+      id: scenario.id,
+      emoji: scenario.emoji,
+      answer: scenario.answer,
+      explanation: scenario.explanation,
+      text: scenario.variants[Math.floor(Math.random() * scenario.variants.length)],
+    }))
+  );
+}
+
+function shuffle(array) {
+  const copy = [...array];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function getMostFrequentRole(roleIds) {
+  if (roleIds.length === 0) return roles[0];
+
+  const counts = roleIds.reduce((acc, id) => {
+    acc[id] = (acc[id] || 0) + 1;
+    return acc;
+  }, {});
+
+  const winnerId = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+  return roles.find((role) => role.id === winnerId) || roles[0];
+}
+
+function getWinnerLabel(scores) {
+  if (scores[0] === scores[1]) return "It’s a tie!";
+  return scores[0] > scores[1] ? "Player 1 wins!" : "Player 2 wins!";
+}
+
+function StartScreen({ onStartSingle, onStartMulti }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="max-w-5xl mx-auto"
+    >
+      <Card className="rounded-3xl shadow-xl border-0">
+        <CardContent className="p-8 md:p-12">
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            <div className="space-y-6">
+              <Badge className="rounded-full px-4 py-1 text-sm">City Careers Game</Badge>
+              <div className="space-y-3">
+                <h1 className="text-4xl md:text-6xl font-bold tracking-tight">We Build This City</h1>
+                <p className="text-xl md:text-2xl font-medium text-muted-foreground">
+                  1-Minute Challenge
+                </p>
+              </div>
+              <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
+                Your city needs help. Race against the clock and match each problem to the
+                right person for the job.
+              </p>
+              <div className="grid sm:grid-cols-2 gap-3 max-w-xl">
+                <Button onClick={onStartSingle} size="lg" className="rounded-2xl px-6">
+                  <Play className="mr-2 h-5 w-5" /> Single Player
+                </Button>
+                <Button onClick={onStartMulti} size="lg" variant="outline" className="rounded-2xl px-6">
+                  <Users className="mr-2 h-5 w-5" /> Multiplayer
+                </Button>
+              </div>
+              <div className="rounded-2xl bg-muted/40 p-4 text-sm text-muted-foreground">
+                Multiplayer works on one device: Player 1 takes a 60-second turn, then passes
+                the device to Player 2. Highest score wins.
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {roles.slice(0, 6).map((role) => (
+                <Card key={role.id} className="rounded-2xl border shadow-sm">
+                  <CardContent className="p-4 space-y-2">
+                    <div className="text-3xl">{role.emoji}</div>
+                    <div className="font-semibold leading-tight">{role.title}</div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+function GameScreen({
+  deck,
+  timeLeft,
+  score,
+  currentIndex,
+  onChoose,
+  feedback,
+  disabled,
+  currentPlayer,
+  mode,
+  streak,
+}) {
+  const current = deck[currentIndex];
+  const progress = (timeLeft / ROUND_TIME) * 100;
+
+  if (!current) return null;
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-6">
+      <div className="grid md:grid-cols-4 gap-4">
+        <Card className="rounded-2xl">
+          <CardContent className="p-4 flex items-center gap-3">
+            <Clock className="h-5 w-5" />
+            <div>
+              <div className="text-sm text-muted-foreground">Time left</div>
+              <div className="text-2xl font-bold">{timeLeft}s</div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl">
+          <CardContent className="p-4 flex items-center gap-3">
+            <CheckCircle2 className="h-5 w-5" />
+            <div>
+              <div className="text-sm text-muted-foreground">Score</div>
+              <div className="text-2xl font-bold">{score}</div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl">
+          <CardContent className="p-4">
+            <div className="text-sm text-muted-foreground mb-2">Progress</div>
+            <div className="space-y-2">
+              <Progress value={progress} className="h-3" />
+              <div className="text-sm font-medium">
+                {currentIndex + 1} / {deck.length}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl">
+          <CardContent className="p-4 flex items-center gap-3">
+            <Users className="h-5 w-5" />
+            <div>
+              <div className="text-sm text-muted-foreground">Mode</div>
+              <div className="text-2xl font-bold">
+                {mode === "multi" ? `P${currentPlayer}` : "Solo"}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={current.id}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+        >
+          <Card className="rounded-3xl shadow-lg">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xl md:text-2xl">
+                {mode === "multi"
+                  ? `Player ${currentPlayer}: choose the right person for the job`
+                  : "Who do you call to save the day?"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-6 md:p-8 space-y-6">
+              <div className="rounded-3xl bg-muted/40 p-6 md:p-8 text-center space-y-3">
+                <div className="text-6xl">{current.emoji}</div>
+                <div className="text-2xl md:text-4xl font-bold">{current.text}</div>
+              </div>
+
+              {streak > 1 && (
+                <div className="flex justify-center">
+                  <Badge className="rounded-full px-4 py-2 text-sm">🔥 Streak x{streak}</Badge>
+                </div>
+              )}
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {roles.map((role) => (
+                  <Button
+                    key={role.id}
+                    variant="outline"
+                    className="h-auto min-h-24 rounded-2xl p-4 justify-start text-left whitespace-normal"
+                    onClick={() => onChoose(role.id)}
+                    disabled={disabled}
+                  >
+                    <div className="flex gap-3 items-start">
+                      <div className="text-2xl">{role.emoji}</div>
+                      <div>
+                        <div className="font-semibold">{role.title}</div>
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {role.description}
+                        </div>
+                      </div>
+                    </div>
+                  </Button>
+                ))}
+              </div>
+
+              {feedback && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className={`rounded-2xl p-4 ${feedback.correct ? "bg-green-50" : "bg-red-50"}`}
+                >
+                  <div className="font-semibold flex items-center gap-2">
+                    {feedback.correct ? (
+                      <CheckCircle2 className="h-5 w-5" />
+                    ) : (
+                      <XCircle className="h-5 w-5" />
+                    )}
+                    {feedback.correct
+                      ? "Correct!"
+                      : `Not quite — ${feedback.answerTitle} is the best match.`}
+                  </div>
+                  <div className="text-sm mt-1 text-muted-foreground">
+                    {feedback.explanation}
+                  </div>
+                </motion.div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ResultScreen({ score, total, bestRole, onRestart, mode, multiScores, winner }) {
+  const percentage = Math.round((score / total) * 100);
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-5xl mx-auto">
+      <Card className="rounded-3xl shadow-xl border-0 overflow-hidden">
+        <CardContent className="p-8 md:p-12 space-y-8">
+          <div className="text-center space-y-4">
+            <div className="inline-flex items-center justify-center rounded-full p-4 bg-muted">
+              <Trophy className="h-10 w-10" />
+            </div>
+            <div>
+              <h2 className="text-3xl md:text-5xl font-bold">Time’s up!</h2>
+              {mode === "multi" ? (
+                <p className="text-lg text-muted-foreground mt-2">
+                  Both players have finished. Here’s the final leaderboard.
+                </p>
+              ) : (
+                <p className="text-lg text-muted-foreground mt-2">
+                  You solved {score} out of {total} city problems.
+                </p>
+              )}
+            </div>
+            {mode === "single" && <div className="text-5xl font-bold">{percentage}%</div>}
+          </div>
+
+          {mode === "multi" ? (
+            <div className="grid md:grid-cols-2 gap-4">
+              <Card className="rounded-3xl border-0 bg-muted/40">
+                <CardContent className="p-6 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xl font-semibold">Player 1</div>
+                    <Badge className="rounded-full px-3 py-1">{multiScores[0]} pts</Badge>
+                  </div>
+                  <Progress value={(multiScores[0] / total) * 100} className="h-3" />
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-3xl border-0 bg-muted/40">
+                <CardContent className="p-6 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xl font-semibold">Player 2</div>
+                    <Badge className="rounded-full px-3 py-1">{multiScores[1]} pts</Badge>
+                  </div>
+                  <Progress value={(multiScores[1] / total) * 100} className="h-3" />
+                </CardContent>
+              </Card>
+            </div>
+          ) : null}
+
+          <Card className="rounded-3xl bg-muted/40 border-0">
+            <CardContent className="p-6 md:p-8 space-y-3 text-center">
+              {mode === "multi" ? (
+                <>
+                  <div className="text-sm uppercase tracking-wider text-muted-foreground">Winner</div>
+                  <div className="inline-flex items-center justify-center rounded-full p-3 bg-background">
+                    <Crown className="h-6 w-6" />
+                  </div>
+                  <div className="text-2xl font-semibold">{winner}</div>
+                  <p className="text-base md:text-lg italic">
+                    {winner === "It’s a tie!"
+                      ? "Both players kept the city running. Use the cool line challenge to break the tie."
+                      : "The city has spoken — we have a champion."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  
+                  <div className="text-3xl">{bestRole.emoji}</div>
+                  <div className="text-xl font-semibold">{bestRole.title}</div>
+                  <p className="text-base md:text-lg italic">“{bestRole.line}”</p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="flex justify-center">
+            <Button onClick={onRestart} size="lg" className="rounded-2xl px-6">
+              <RotateCcw className="mr-2 h-5 w-5" /> Play Again
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+export default function WeBuildThisCityGame() {
+  const [screen, setScreen] = useState("start");
+  const [mode, setMode] = useState("single");
+  const [deck, setDeck] = useState(() => buildScenarioDeck());
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(ROUND_TIME);
+  const [score, setScore] = useState(0);
+  const [feedback, setFeedback] = useState(null);
+  const [disabled, setDisabled] = useState(false);
+  const [chosenRoles, setChosenRoles] = useState([]);
+  const [currentPlayer, setCurrentPlayer] = useState(1);
+  const [multiScores, setMultiScores] = useState([0, 0]);
+  const [streak, setStreak] = useState(0);
+
+  useEffect(() => {
+    if (screen !== "game") return undefined;
+
+    if (timeLeft <= 0) {
+      if (mode === "multi" && currentPlayer === 1) {
+        setMultiScores((prev) => [score, prev[1]]);
+        setScreen("switch");
+      } else if (mode === "multi" && currentPlayer === 2) {
+        setMultiScores((prev) => [prev[0], score]);
+        setScreen("results");
+      } else {
+        setScreen("results");
+      }
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setTimeLeft((prev) => prev - 1);
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [screen, timeLeft, mode, currentPlayer, score]);
+
+  const setupRound = () => {
+    setDeck(buildScenarioDeck());
+    setCurrentIndex(0);
+    setTimeLeft(ROUND_TIME);
+    setScore(0);
+    setFeedback(null);
+    setDisabled(false);
+    setChosenRoles([]);
+    setStreak(0);
+    setScreen("game");
+  };
+
+  const startSingle = () => {
+    setMode("single");
+    setCurrentPlayer(1);
+    setMultiScores([0, 0]);
+    setupRound();
+  };
+
+  const startMulti = () => {
+    setMode("multi");
+    setCurrentPlayer(1);
+    setMultiScores([0, 0]);
+    setupRound();
+  };
+
+  const startPlayerTwo = () => {
+    setCurrentPlayer(2);
+    setupRound();
+  };
+
+  const restartToMenu = () => {
+    setScreen("start");
+    setMode("single");
+    setCurrentPlayer(1);
+    setMultiScores([0, 0]);
+    setDeck(buildScenarioDeck());
+    setCurrentIndex(0);
+    setTimeLeft(ROUND_TIME);
+    setScore(0);
+    setFeedback(null);
+    setDisabled(false);
+    setChosenRoles([]);
+    setStreak(0);
+  };
+
+  const onChoose = (roleId) => {
+    if (disabled) return;
+
+    const current = deck[currentIndex];
+    const correct = roleId === current.answer;
+    const answerRole = roles.find((role) => role.id === current.answer);
+
+    setDisabled(true);
+    setChosenRoles((prev) => [...prev, current.answer]);
+
+    if (correct) {
+      setScore((prev) => prev + 1);
+      setStreak((prev) => prev + 1);
+    } else {
+      setStreak(0);
+    }
+
+    setFeedback({
+      correct,
+      answerTitle: answerRole?.title || "Unknown role",
+      explanation: current.explanation,
+    });
+
+    window.setTimeout(() => {
+      setFeedback(null);
+      setDisabled(false);
+      setCurrentIndex((prev) => {
+        if (prev + 1 >= deck.length) {
+          setDeck(buildScenarioDeck());
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, FEEDBACK_DELAY_MS);
+  };
+
+  const bestRole = useMemo(() => getMostFrequentRole(chosenRoles), [chosenRoles]);
+  const winner = useMemo(() => getWinnerLabel(multiScores), [multiScores]);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/40 p-4 md:p-8">
+      <div className="max-w-6xl mx-auto mb-8">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <div className="text-sm text-muted-foreground">Interactive learning game</div>
+            <div className="text-2xl md:text-3xl font-bold tracking-tight">We Build This City</div>
+          </div>
+          <Badge variant="secondary" className="rounded-full px-4 py-2">
+            Match the problem to the role
+          </Badge>
+        </div>
+      </div>
+
+      {screen === "start" && (
+        <StartScreen onStartSingle={startSingle} onStartMulti={startMulti} />
+      )}
+
+      {screen === "game" && (
+        <GameScreen
+          deck={deck}
+          timeLeft={timeLeft}
+          score={score}
+          currentIndex={currentIndex}
+          onChoose={onChoose}
+          feedback={feedback}
+          disabled={disabled}
+          currentPlayer={currentPlayer}
+          mode={mode}
+          streak={streak}
+        />
+      )}
+
+      {screen === "switch" && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-3xl mx-auto"
+        >
+          <Card className="rounded-3xl shadow-xl border-0">
+            <CardContent className="p-8 md:p-12 space-y-6 text-center">
+              <div className="inline-flex items-center justify-center rounded-full p-4 bg-muted">
+                <Users className="h-8 w-8" />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-3xl md:text-5xl font-bold">Player 1 finished!</h2>
+                <p className="text-lg text-muted-foreground">
+                  Pass the device to Player 2. Their round starts when they tap below.
+                </p>
+              </div>
+              <div className="text-2xl font-semibold">Player 1 score: {multiScores[0]}</div>
+              <Button onClick={startPlayerTwo} size="lg" className="rounded-2xl px-6">
+                <Play className="mr-2 h-5 w-5" /> Start Player 2
+              </Button>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      {screen === "results" && (
+        <ResultScreen
+          score={score}
+          total={deck.length}
+          bestRole={bestRole}
+          onRestart={restartToMenu}
+          mode={mode}
+          multiScores={multiScores}
+          winner={winner}
+        />
+      )}
+    </div>
+  );
+}
+
+export const gameHelpers = {
+  shuffle,
+  buildScenarioDeck,
+  getMostFrequentRole,
+  getWinnerLabel,
+};
+
+ │   └─ main.tsx
